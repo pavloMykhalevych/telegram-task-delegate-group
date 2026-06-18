@@ -9,10 +9,19 @@ from taskbot.config import get_settings
 from taskbot.db import close_db, create_schema, init_db, session_scope
 from taskbot.models import Workspace
 from taskbot.repositories.workspaces import list_workspaces
-from taskbot.services.notifications import maybe_send_reminder
-from taskbot.repositories.tasks import generate_occurrences_for_workspace, list_due_reminders
+from taskbot.services.notifications import (
+    delete_occurrence_card,
+    maybe_send_hourly_summary,
+    maybe_send_reminder,
+)
+from taskbot.repositories.tasks import (
+    expire_stale_daily_occurrences,
+    generate_occurrences_for_workspace,
+    list_due_reminders,
+)
 
 logger = logging.getLogger(__name__)
+sent_hourly_summary_keys: set[tuple[str, str]] = set()
 
 
 async def main_worker() -> None:
@@ -40,6 +49,18 @@ async def run_worker_tick(bot: Bot) -> None:
         workspaces = await list_workspaces(session)
 
         for workspace in workspaces:
+            expired_occurrences = await expire_stale_daily_occurrences(
+                session,
+                workspace=workspace,
+            )
+            for occurrence in expired_occurrences:
+                await delete_occurrence_card(bot, occurrence, workspace.telegram_chat_id)
+            if expired_occurrences:
+                logger.info(
+                    "expired_stale_daily_occurrences",
+                    extra={"workspace_id": workspace.id, "count": len(expired_occurrences)},
+                )
+
             created_count = await generate_occurrences_for_workspace(
                 session,
                 workspace=workspace,
@@ -47,6 +68,14 @@ async def run_worker_tick(bot: Bot) -> None:
             )
             if created_count:
                 logger.info("generated_occurrences", extra={"workspace_id": workspace.id, "count": created_count})
+            summary_sent = await maybe_send_hourly_summary(
+                session,
+                bot,
+                workspace=workspace,
+                sent_keys=sent_hourly_summary_keys,
+            )
+            if summary_sent:
+                logger.info("sent_hourly_summary", extra={"workspace_id": workspace.id})
 
         reminders = await list_due_reminders(session, now=now)
         workspace_by_id = {workspace.id: workspace for workspace in workspaces}

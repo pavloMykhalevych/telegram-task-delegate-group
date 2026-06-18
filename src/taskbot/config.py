@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     telegram_bot_token: str = Field(alias="TELEGRAM_BOT_TOKEN")
     database_url: str = Field(alias="DATABASE_URL")
     redis_url: str = Field(default="redis://localhost:6379/0", alias="REDIS_URL")
-    default_timezone: str = Field(default="Europe/Kyiv", alias="DEFAULT_TIMEZONE")
+    default_timezone: str = Field(default="Europe/Zagreb", alias="DEFAULT_TIMEZONE")
     create_schema_on_start: bool = Field(default=True, alias="CREATE_SCHEMA_ON_START")
     occurrence_window_days: int = Field(default=14, alias="OCCURRENCE_WINDOW_DAYS")
     reminder_poll_seconds: int = Field(default=60, alias="REMINDER_POLL_SECONDS")

@@ -34,6 +34,13 @@ def workspace_callback(workspace_id: str) -> str:
     return value
 
 
+def assignee_callback(user_id: str) -> str:
+    value = f"assignee:{user_id}"
+    if len(value.encode()) > 64:
+        raise ValueError("Callback data is too long for Telegram")
+    return value
+
+
 def parse_occurrence_callback(value: str) -> OccurrenceCallback:
     prefix, occurrence_id, action = value.split(":", maxsplit=2)
     if prefix != "occ" or not occurrence_id or not action:

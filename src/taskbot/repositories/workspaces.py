@@ -39,6 +39,7 @@ async def setup_workspace(
         await session.flush()
     else:
         workspace.title = chat.title or workspace.title
+        workspace.timezone = settings.default_timezone
 
     await ensure_membership(session, workspace=workspace, user=owner, role=Role.OWNER)
     return workspace, created
@@ -80,6 +81,10 @@ async def get_workspace_by_chat_id(session: AsyncSession, chat_id: int) -> Works
         select(Workspace).where(Workspace.telegram_chat_id == chat_id)
     )
     return result.scalar_one_or_none()
+
+
+async def get_workspace_by_id(session: AsyncSession, workspace_id: str) -> Workspace | None:
+    return await session.get(Workspace, workspace_id)
 
 
 async def list_workspaces(session: AsyncSession) -> list[Workspace]:

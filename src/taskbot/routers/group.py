@@ -6,8 +6,17 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from taskbot.config import Settings
+from taskbot.enums import Role
+from taskbot.keyboards import sync_join_keyboard
+from taskbot.messages import render_done_today, render_hourly_summary
 from taskbot.services.notifications import send_occurrence_card
-from taskbot.repositories.tasks import generate_occurrences_for_workspace, list_today_occurrences
+from taskbot.repositories.tasks import (
+    generate_occurrences_for_workspace,
+    get_users_by_ids,
+    list_today_done_occurrences,
+    list_today_occurrences,
+    list_today_occurrences_for_summary,
+)
 from taskbot.repositories.users import upsert_user
 from taskbot.repositories.workspaces import (
     ensure_membership,
@@ -68,6 +77,52 @@ async def task_from_group(message: Message, bot: Bot, session: AsyncSession) -> 
     )
 
 
+@router.message(Command("join"))
+async def join_group(message: Message, session: AsyncSession) -> None:
+    if message.from_user is None:
+        return
+
+    workspace = await get_workspace_by_chat_id(session, message.chat.id)
+    if workspace is None:
+        await message.answer("Спершу адмін має запустити /setup у цій групі.")
+        return
+
+    user = await upsert_user(session, message.from_user)
+    await ensure_membership(session, workspace=workspace, user=user)
+    await message.answer("Готово, я додав тебе до списку учасників для задач.")
+
+
+@router.message(Command("sync"))
+async def sync_group(message: Message, bot: Bot, session: AsyncSession) -> None:
+    if message.from_user is None:
+        return
+
+    workspace = await get_workspace_by_chat_id(session, message.chat.id)
+    if workspace is None:
+        await message.answer("Спершу адмін має запустити /setup у цій групі.")
+        return
+
+    caller = await upsert_user(session, message.from_user)
+    await ensure_membership(session, workspace=workspace, user=caller)
+
+    synced_admins = 0
+    for admin in await bot.get_chat_administrators(message.chat.id):
+        if admin.user.is_bot:
+            continue
+        user = await upsert_user(session, admin.user)
+        await ensure_membership(session, workspace=workspace, user=user, role=Role.ADMIN)
+        synced_admins += 1
+
+    await message.answer(
+        "Я синхронізував адмінів групи.\n\n"
+        "Telegram не дає боту список усіх звичайних учасників групи, тому інші учасники "
+        "мають один раз натиснути кнопку нижче або написати /join.",
+        reply_markup=sync_join_keyboard(workspace.id),
+    )
+    if synced_admins:
+        await message.answer(f"Синхронізовано адмінів: {synced_admins}.")
+
+
 @router.message(Command("today"))
 async def today_group(message: Message, bot: Bot, session: AsyncSession, settings: Settings) -> None:
     workspace = await get_workspace_by_chat_id(session, message.chat.id)
@@ -88,6 +143,42 @@ async def today_group(message: Message, bot: Bot, session: AsyncSession, setting
     await message.answer(f"Задачі на сьогодні: {len(occurrences)}")
     for occurrence in occurrences:
         await send_occurrence_card(bot, occurrence, message.chat.id)
+
+
+@router.message(Command("summary"))
+async def summary_group(message: Message, session: AsyncSession, settings: Settings) -> None:
+    workspace = await get_workspace_by_chat_id(session, message.chat.id)
+    if workspace is None:
+        await message.answer("Спершу запусти /setup у цій групі.")
+        return
+
+    await generate_occurrences_for_workspace(
+        session,
+        workspace=workspace,
+        window_days=settings.occurrence_window_days,
+    )
+    occurrences = await list_today_occurrences_for_summary(session, workspace=workspace)
+    text = render_hourly_summary(occurrences, "зараз", only_if_pending=False)
+    await message.answer(text or "На сьогодні задач немає.", parse_mode="HTML")
+
+
+@router.message(Command("done"))
+async def done_group(message: Message, session: AsyncSession, settings: Settings) -> None:
+    workspace = await get_workspace_by_chat_id(session, message.chat.id)
+    if workspace is None:
+        await message.answer("Спершу запусти /setup у цій групі.")
+        return
+
+    await generate_occurrences_for_workspace(
+        session,
+        workspace=workspace,
+        window_days=settings.occurrence_window_days,
+    )
+    occurrences = await list_today_done_occurrences(session, workspace=workspace)
+    completed_by_ids = list({item.completed_by_id for item in occurrences if item.completed_by_id})
+    completed_by_users = await get_users_by_ids(session, completed_by_ids)
+    completed_by = {user.id: user for user in completed_by_users}
+    await message.answer(render_done_today(occurrences, completed_by), parse_mode="HTML")
 
 
 @router.message(Command("settings"))

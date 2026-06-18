@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from taskbot.enums import OccurrenceStatus, RecurrenceType
 from taskbot.models import Task, TaskOccurrence, User, Workspace
 from taskbot.schedules import ScheduleSpec, occurrence_datetimes_between
+from taskbot.time_utils import local_today
 
 
 async def create_task(
@@ -90,7 +92,7 @@ async def generate_occurrences_for_workspace(
     window_days: int,
     today: date | None = None,
 ) -> int:
-    today = today or date.today()
+    today = today or local_today(workspace.timezone)
     result = await session.execute(
         select(Task)
         .options(selectinload(Task.assignees))
@@ -109,13 +111,42 @@ async def generate_occurrences_for_workspace(
     return count
 
 
+async def expire_stale_daily_occurrences(
+    session: AsyncSession,
+    *,
+    workspace: Workspace,
+    today: date | None = None,
+    now: datetime | None = None,
+) -> list[TaskOccurrence]:
+    today = today or local_today(workspace.timezone)
+    now = now or datetime.now(UTC)
+    stmt = (
+        _occurrence_query()
+        .join(Task, TaskOccurrence.task_id == Task.id)
+        .where(
+            TaskOccurrence.workspace_id == workspace.id,
+            TaskOccurrence.scheduled_for < today,
+            TaskOccurrence.status == OccurrenceStatus.PENDING,
+            Task.recurrence_type == RecurrenceType.DAILY,
+        )
+    )
+    result = await session.execute(stmt.order_by(TaskOccurrence.due_at))
+    occurrences = list(result.scalars().unique().all())
+    for occurrence in occurrences:
+        occurrence.status = OccurrenceStatus.MISSED
+        occurrence.status_changed_at = now
+        occurrence.last_reminded_at = None
+    await session.flush()
+    return occurrences
+
+
 async def list_today_occurrences(
     session: AsyncSession,
     *,
     workspace: Workspace,
     today: date | None = None,
 ) -> list[TaskOccurrence]:
-    today = today or date.today()
+    today = today or local_today(workspace.timezone)
     stmt = _occurrence_query().where(
         TaskOccurrence.workspace_id == workspace.id,
         TaskOccurrence.scheduled_for == today,
@@ -125,11 +156,51 @@ async def list_today_occurrences(
     return list(result.scalars().unique().all())
 
 
+async def list_today_occurrences_for_summary(
+    session: AsyncSession,
+    *,
+    workspace: Workspace,
+    today: date | None = None,
+) -> list[TaskOccurrence]:
+    today = today or local_today(workspace.timezone)
+    stmt = _occurrence_query().where(
+        TaskOccurrence.workspace_id == workspace.id,
+        TaskOccurrence.scheduled_for == today,
+        TaskOccurrence.status.in_([OccurrenceStatus.PENDING, OccurrenceStatus.DONE]),
+    )
+    result = await session.execute(stmt.order_by(TaskOccurrence.due_at))
+    return list(result.scalars().unique().all())
+
+
+async def list_today_done_occurrences(
+    session: AsyncSession,
+    *,
+    workspace: Workspace,
+    today: date | None = None,
+) -> list[TaskOccurrence]:
+    today = today or local_today(workspace.timezone)
+    stmt = _occurrence_query().where(
+        TaskOccurrence.workspace_id == workspace.id,
+        TaskOccurrence.scheduled_for == today,
+        TaskOccurrence.status == OccurrenceStatus.DONE,
+    )
+    result = await session.execute(stmt.order_by(TaskOccurrence.status_changed_at, TaskOccurrence.due_at))
+    return list(result.scalars().unique().all())
+
+
 async def get_occurrence(session: AsyncSession, occurrence_id: str) -> TaskOccurrence | None:
     result = await session.execute(
         _occurrence_query().where(TaskOccurrence.id == occurrence_id)
     )
     return result.scalars().unique().one_or_none()
+
+
+async def get_users_by_ids(session: AsyncSession, user_ids: list[str]) -> list[User]:
+    if not user_ids:
+        return []
+    result = await session.execute(select(User).where(User.id.in_(user_ids)))
+    users_by_id = {user.id: user for user in result.scalars().all()}
+    return [users_by_id[user_id] for user_id in user_ids if user_id in users_by_id]
 
 
 async def set_occurrence_status(
@@ -147,16 +218,35 @@ async def set_occurrence_status(
     await session.flush()
 
 
+async def reopen_occurrence(
+    session: AsyncSession,
+    *,
+    occurrence: TaskOccurrence,
+    actor: User,
+) -> None:
+    occurrence.status = OccurrenceStatus.PENDING
+    occurrence.completed_by_id = None
+    occurrence.status_changed_by_id = actor.id
+    occurrence.status_changed_at = datetime.now(UTC)
+    await session.flush()
+
+
 async def postpone_occurrence(
     session: AsyncSession,
     *,
     occurrence: TaskOccurrence,
     actor: User,
     minutes: int,
+    timezone: str,
     now: datetime | None = None,
 ) -> None:
-    now = now or datetime.now(UTC)
-    occurrence.due_at = now + timedelta(minutes=minutes)
+    tz = ZoneInfo(timezone)
+    now = (now or datetime.now(UTC)).astimezone(tz)
+    due_at = occurrence.due_at
+    if due_at.tzinfo is None:
+        due_at = due_at.replace(tzinfo=UTC)
+    due_at = due_at.astimezone(tz)
+    occurrence.due_at = max(now, due_at) + timedelta(minutes=minutes)
     occurrence.scheduled_for = occurrence.due_at.date()
     occurrence.status = OccurrenceStatus.PENDING
     occurrence.status_changed_by_id = actor.id
@@ -183,3 +273,10 @@ def _occurrence_query() -> Select[tuple[TaskOccurrence]]:
 
 def task_assignee_ids(task: Task) -> set[str]:
     return {user.id for user in task.assignees}
+
+
+def is_stale_daily_occurrence(occurrence: TaskOccurrence, *, today: date) -> bool:
+    return (
+        occurrence.task.recurrence_type == RecurrenceType.DAILY
+        and occurrence.scheduled_for < today
+    )

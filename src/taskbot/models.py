@@ -55,7 +55,7 @@ class Workspace(TimestampMixin, Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
     telegram_chat_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)
     title: Mapped[str] = mapped_column(String(255))
-    timezone: Mapped[str] = mapped_column(String(64), default="Europe/Kyiv")
+    timezone: Mapped[str] = mapped_column(String(64), default="Europe/Zagreb")
     daily_digest_time: Mapped[time] = mapped_column(Time, default=time(9, 0))
     owner_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
 

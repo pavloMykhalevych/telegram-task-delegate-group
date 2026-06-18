@@ -5,9 +5,13 @@ Telegram bot for assigning recurring and one-off tasks inside a group.
 ## What v1 supports
 
 - `/setup` in a Telegram group creates a workspace. The first Telegram group admin becomes owner.
+- `/join` in a Telegram group registers the current member for assignee selection.
+- `/sync` in a Telegram group syncs admins and posts a join button for regular members.
 - `/start` in private chat registers the user.
 - `/task` starts a private FSM for task creation.
 - `/today` posts today's pending tasks in the group.
+- `/summary` posts today's per-member done/pending table.
+- `/done` lists tasks completed today and who completed them.
 - Inline buttons on task messages: done, postpone, skip.
 - Worker generates upcoming occurrences and sends reminders:
   - 1 hour before due time;
