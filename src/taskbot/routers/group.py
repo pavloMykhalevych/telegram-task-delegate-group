@@ -5,10 +5,10 @@ from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from taskbot.config import Settings
-from taskbot.enums import Role
-from taskbot.keyboards import sync_join_keyboard
-from taskbot.messages import render_done_today, render_hourly_summary
+from taskbot.core.config import Settings
+from taskbot.domain.enums import Role
+from taskbot.telegram.keyboards import sync_join_keyboard
+from taskbot.telegram.messages import render_done_today, render_hourly_summary
 from taskbot.services.notifications import send_occurrence_card
 from taskbot.repositories.tasks import (
     generate_occurrences_for_workspace,
@@ -142,7 +142,12 @@ async def today_group(message: Message, bot: Bot, session: AsyncSession, setting
 
     await message.answer(f"Задачі на сьогодні: {len(occurrences)}")
     for occurrence in occurrences:
-        await send_occurrence_card(bot, occurrence, message.chat.id)
+        await send_occurrence_card(
+            bot,
+            occurrence,
+            message.chat.id,
+            timezone=workspace.timezone,
+        )
 
 
 @router.message(Command("summary"))

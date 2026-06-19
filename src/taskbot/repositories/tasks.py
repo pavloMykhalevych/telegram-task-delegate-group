@@ -7,10 +7,10 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from taskbot.enums import OccurrenceStatus, RecurrenceType
-from taskbot.models import Task, TaskOccurrence, User, Workspace
-from taskbot.schedules import ScheduleSpec, occurrence_datetimes_between
-from taskbot.time_utils import local_today
+from taskbot.domain.enums import OccurrenceStatus, RecurrenceType
+from taskbot.domain.models import Task, TaskOccurrence, User, Workspace
+from taskbot.domain.schedules import ScheduleSpec, occurrence_datetimes_between
+from taskbot.core.time_utils import local_today
 
 
 async def create_task(

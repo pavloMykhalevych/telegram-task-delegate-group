@@ -5,9 +5,9 @@ import logging
 from datetime import UTC, datetime
 
 from aiogram import Bot
-from taskbot.config import get_settings
-from taskbot.db import close_db, create_schema, init_db, session_scope
-from taskbot.models import Workspace
+from taskbot.core.config import get_settings
+from taskbot.core.db import close_db, create_schema, init_db, session_scope
+from taskbot.domain.models import Workspace
 from taskbot.repositories.workspaces import list_workspaces
 from taskbot.services.notifications import (
     delete_occurrence_card,
@@ -89,6 +89,7 @@ async def run_worker_tick(bot: Bot) -> None:
                 bot,
                 occurrence,
                 chat_id=workspace.telegram_chat_id,
+                timezone=workspace.timezone,
                 now=now,
             )
             if sent:

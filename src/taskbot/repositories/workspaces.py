@@ -4,9 +4,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from taskbot.config import Settings
-from taskbot.enums import Role
-from taskbot.models import Membership, User, Workspace
+from taskbot.core.config import Settings
+from taskbot.domain.enums import Role
+from taskbot.domain.models import Membership, User, Workspace
 from taskbot.repositories.users import upsert_user
 
 

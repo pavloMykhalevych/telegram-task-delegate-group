@@ -9,17 +9,17 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from taskbot.enums import RecurrenceType
-from taskbot.keyboards import (
+from taskbot.domain.enums import RecurrenceType
+from taskbot.telegram.keyboards import (
     assignee_picker_keyboard,
     confirm_task_keyboard,
     schedule_type_keyboard,
     start_date_keyboard,
     workspace_picker_keyboard,
 )
-from taskbot.models import User, Workspace
-from taskbot.schedules import parse_date, parse_time, parse_weekdays
-from taskbot.time_utils import local_today
+from taskbot.domain.models import User, Workspace
+from taskbot.domain.schedules import parse_date, parse_time, parse_weekdays
+from taskbot.core.time_utils import local_today
 from taskbot.repositories.tasks import create_task, generate_occurrences_for_task, get_users_by_ids
 from taskbot.repositories.users import upsert_user
 from taskbot.repositories.workspaces import (

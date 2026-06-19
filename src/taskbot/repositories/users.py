@@ -2,7 +2,7 @@ from aiogram.types import User as TelegramUser
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from taskbot.models import User
+from taskbot.domain.models import User
 
 
 async def upsert_user(session: AsyncSession, tg_user: TelegramUser) -> User:

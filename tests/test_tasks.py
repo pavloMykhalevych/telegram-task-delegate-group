@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from taskbot.enums import RecurrenceType
+from taskbot.domain.enums import RecurrenceType
 from taskbot.repositories.tasks import is_stale_daily_occurrence, postpone_occurrence
 
 

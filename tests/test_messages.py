@@ -1,7 +1,8 @@
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
-from taskbot.enums import OccurrenceStatus
-from taskbot.messages import render_done_today, render_hourly_summary
+from taskbot.domain.enums import OccurrenceStatus
+from taskbot.telegram.messages import render_done_today, render_hourly_summary, render_occurrence
 
 
 def test_hourly_summary_returns_none_when_everything_done() -> None:
@@ -65,3 +66,22 @@ def test_done_today_lists_completed_task_and_actor() -> None:
     assert "Buy milk" in text
     assert "@ira" in text
     assert "@pavlo" in text
+
+
+def test_occurrence_time_is_rendered_in_workspace_timezone() -> None:
+    assignee = SimpleNamespace(
+        id="assignee-id",
+        username="pavlo",
+        first_name="Pavlo",
+        last_name=None,
+        telegram_id=2,
+    )
+    occurrence = SimpleNamespace(
+        due_at=datetime(2026, 6, 19, 10, 0, tzinfo=UTC),
+        status=OccurrenceStatus.PENDING,
+        task=SimpleNamespace(title="Water plants", description=None, assignees=[assignee]),
+    )
+
+    text = render_occurrence(occurrence, timezone="Europe/Zagreb")
+
+    assert "2026-06-19 12:00" in text

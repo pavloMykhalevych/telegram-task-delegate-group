@@ -7,9 +7,9 @@ from aiogram import Bot
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 from aiohttp import web
 
-from taskbot.bot import ALLOWED_UPDATES, build_dispatcher
-from taskbot.config import get_settings
-from taskbot.db import close_db, create_schema, init_db
+from taskbot.entrypoints.bot import ALLOWED_UPDATES, build_dispatcher
+from taskbot.core.config import get_settings
+from taskbot.core.db import close_db, create_schema, init_db
 
 
 async def build_webhook_app() -> web.Application:

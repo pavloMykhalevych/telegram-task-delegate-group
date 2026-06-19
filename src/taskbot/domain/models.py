@@ -19,7 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-from taskbot.enums import OccurrenceStatus, RecurrenceType, Role
+from taskbot.domain.enums import OccurrenceStatus, RecurrenceType, Role
 
 
 def uuid_str() -> str:

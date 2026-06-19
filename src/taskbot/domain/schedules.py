@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from taskbot.enums import RecurrenceType
+from taskbot.domain.enums import RecurrenceType
 
 WEEKDAY_ALIASES = {
     "mon": 0,

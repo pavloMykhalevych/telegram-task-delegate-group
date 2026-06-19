@@ -6,9 +6,9 @@ import logging
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 
-from taskbot.config import Settings, get_settings
-from taskbot.db import close_db, create_schema, init_db
-from taskbot.middleware import DbSessionMiddleware
+from taskbot.core.config import Settings, get_settings
+from taskbot.core.db import close_db, create_schema, init_db
+from taskbot.core.middleware import DbSessionMiddleware
 from taskbot.routers import include_routers
 
 ALLOWED_UPDATES = ["message", "callback_query", "my_chat_member", "chat_member"]

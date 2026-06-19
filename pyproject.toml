@@ -22,9 +22,9 @@ dev = [
 ]
 
 [project.scripts]
-taskbot-polling = "taskbot.bot:run_polling"
-taskbot-webhook = "taskbot.webhook:run_webhook"
-taskbot-worker = "taskbot.worker:run_worker"
+taskbot-polling = "taskbot.entrypoints.bot:run_polling"
+taskbot-webhook = "taskbot.entrypoints.webhook:run_webhook"
+taskbot-worker = "taskbot.entrypoints.worker:run_worker"
 
 [build-system]
 requires = ["setuptools>=70", "wheel"]

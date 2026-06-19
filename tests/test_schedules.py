@@ -1,7 +1,7 @@
 from datetime import date, time
 
-from taskbot.enums import RecurrenceType
-from taskbot.schedules import ScheduleSpec, occurrence_datetimes_between, parse_time, parse_weekdays
+from taskbot.domain.enums import RecurrenceType
+from taskbot.domain.schedules import ScheduleSpec, occurrence_datetimes_between, parse_time, parse_weekdays
 
 
 def test_parse_time_accepts_hh_mm() -> None:

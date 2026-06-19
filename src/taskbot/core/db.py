@@ -3,8 +3,8 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
-from taskbot.config import Settings
-from taskbot.models import Base
+from taskbot.core.config import Settings
+from taskbot.domain.models import Base
 
 engine: AsyncEngine | None = None
 async_session: async_sessionmaker[AsyncSession] | None = None

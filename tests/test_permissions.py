@@ -1,5 +1,5 @@
-from taskbot.enums import Role
-from taskbot.permissions import can_change_occurrence, can_manage_workspace
+from taskbot.domain.enums import Role
+from taskbot.domain.permissions import can_change_occurrence, can_manage_workspace
 
 
 def test_admin_can_change_any_occurrence() -> None:

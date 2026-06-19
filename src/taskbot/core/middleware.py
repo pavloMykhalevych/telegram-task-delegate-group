@@ -4,7 +4,7 @@ from typing import Any
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject
 
-import taskbot.db as db
+import taskbot.core.db as db
 
 
 class DbSessionMiddleware(BaseMiddleware):

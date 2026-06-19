@@ -1,4 +1,4 @@
-from taskbot.enums import Role
+from taskbot.domain.enums import Role
 
 
 MANAGER_ROLES = {Role.OWNER, Role.ADMIN}

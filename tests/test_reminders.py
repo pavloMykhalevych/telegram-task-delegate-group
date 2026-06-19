@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
-from taskbot.enums import OccurrenceStatus
-from taskbot.reminders import reminder_decision
+from taskbot.domain.enums import OccurrenceStatus
+from taskbot.domain.reminders import reminder_decision
 
 
 def test_sends_first_reminder_one_hour_before_due() -> None:

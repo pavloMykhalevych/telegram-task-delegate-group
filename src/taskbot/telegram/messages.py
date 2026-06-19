@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import html
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
-from taskbot.models import TaskOccurrence, User
+from taskbot.domain.models import TaskOccurrence, User
 
 
 def mention_user(user: User) -> str:
@@ -13,10 +14,10 @@ def mention_user(user: User) -> str:
     return f'<a href="tg://user?id={user.telegram_id}">{label}</a>'
 
 
-def render_occurrence(occurrence: TaskOccurrence) -> str:
+def render_occurrence(occurrence: TaskOccurrence, *, timezone: str | None = None) -> str:
     task = occurrence.task
     assignees = ", ".join(mention_user(user) for user in task.assignees) or "без assignee"
-    due = _format_due(occurrence.due_at)
+    due = _format_due(occurrence.due_at, timezone=timezone)
     description = f"\n{html.escape(task.description)}" if task.description else ""
     return (
         f"<b>{html.escape(task.title)}</b>\n"
@@ -27,14 +28,14 @@ def render_occurrence(occurrence: TaskOccurrence) -> str:
     )
 
 
-def render_today_digest(occurrences: list[TaskOccurrence]) -> str:
+def render_today_digest(occurrences: list[TaskOccurrence], *, timezone: str | None = None) -> str:
     if not occurrences:
         return "На сьогодні активних задач немає."
 
     lines = ["<b>Задачі на сьогодні</b>"]
     for index, occurrence in enumerate(occurrences, start=1):
         assignees = ", ".join(mention_user(user) for user in occurrence.task.assignees)
-        due = _format_due(occurrence.due_at)
+        due = _format_due(occurrence.due_at, timezone=timezone)
         lines.append(f"{index}. <b>{html.escape(occurrence.task.title)}</b> - {due} - {assignees}")
     return "\n".join(lines)
 
@@ -94,7 +95,9 @@ def render_done_today(
     return "\n".join(lines)
 
 
-def _format_due(value: datetime) -> str:
+def _format_due(value: datetime, *, timezone: str | None = None) -> str:
+    if timezone is not None:
+        value = value.astimezone(ZoneInfo(timezone))
     return value.strftime("%Y-%m-%d %H:%M")
 
 

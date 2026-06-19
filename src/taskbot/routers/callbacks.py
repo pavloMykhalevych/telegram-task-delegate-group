@@ -5,11 +5,11 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from taskbot.callback_data import parse_occurrence_callback, parse_postpone_callback
-from taskbot.enums import OccurrenceStatus
-from taskbot.keyboards import occurrence_actions_keyboard, postpone_keyboard, undo_occurrence_keyboard
-from taskbot.messages import render_occurrence
-from taskbot.permissions import can_change_occurrence
+from taskbot.telegram.callback_data import parse_occurrence_callback, parse_postpone_callback
+from taskbot.domain.enums import OccurrenceStatus
+from taskbot.telegram.keyboards import occurrence_actions_keyboard, postpone_keyboard, undo_occurrence_keyboard
+from taskbot.telegram.messages import render_occurrence
+from taskbot.domain.permissions import can_change_occurrence
 from taskbot.repositories.tasks import (
     get_occurrence,
     is_stale_daily_occurrence,
@@ -20,7 +20,7 @@ from taskbot.repositories.tasks import (
 )
 from taskbot.repositories.users import upsert_user
 from taskbot.repositories.workspaces import ensure_membership, get_membership, get_workspace_by_id
-from taskbot.time_utils import local_today
+from taskbot.core.time_utils import local_today
 
 router = Router(name="callbacks")
 
@@ -89,7 +89,12 @@ async def occurrence_action(callback: CallbackQuery, session: AsyncSession) -> N
             actor=actor,
             status=OccurrenceStatus.DONE,
         )
-        await _refresh_occurrence_message(callback, occurrence, done=True)
+        await _refresh_occurrence_message(
+            callback,
+            occurrence,
+            done=True,
+            timezone=workspace.timezone,
+        )
         await callback.answer("Позначено виконаною")
         return
     if parsed.action == "skip":
@@ -99,12 +104,22 @@ async def occurrence_action(callback: CallbackQuery, session: AsyncSession) -> N
             actor=actor,
             status=OccurrenceStatus.SKIPPED,
         )
-        await _refresh_occurrence_message(callback, occurrence, done=True)
+        await _refresh_occurrence_message(
+            callback,
+            occurrence,
+            done=True,
+            timezone=workspace.timezone,
+        )
         await callback.answer("Позначено: сьогодні не зроблю")
         return
     if parsed.action == "undo":
         await reopen_occurrence(session, occurrence=occurrence, actor=actor)
-        await _refresh_occurrence_message(callback, occurrence, done=False)
+        await _refresh_occurrence_message(
+            callback,
+            occurrence,
+            done=False,
+            timezone=workspace.timezone,
+        )
         await callback.answer("Повернув задачу в роботу")
         return
 
@@ -155,15 +170,26 @@ async def postpone_action(callback: CallbackQuery, session: AsyncSession) -> Non
         minutes=parsed.minutes,
         timezone=workspace.timezone,
     )
-    await _refresh_occurrence_message(callback, occurrence, done=False)
+    await _refresh_occurrence_message(
+        callback,
+        occurrence,
+        done=False,
+        timezone=workspace.timezone,
+    )
     await callback.answer("Задачу перенесено")
 
 
-async def _refresh_occurrence_message(callback: CallbackQuery, occurrence, *, done: bool) -> None:
+async def _refresh_occurrence_message(
+    callback: CallbackQuery,
+    occurrence,
+    *,
+    done: bool,
+    timezone: str,
+) -> None:
     if callback.message is None:
         return
     await callback.message.edit_text(
-        render_occurrence(occurrence),
+        render_occurrence(occurrence, timezone=timezone),
         reply_markup=undo_occurrence_keyboard(occurrence.id) if done else occurrence_actions_keyboard(occurrence.id),
         parse_mode="HTML",
         disable_web_page_preview=True,

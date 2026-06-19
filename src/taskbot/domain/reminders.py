@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from taskbot.enums import OccurrenceStatus, TERMINAL_OCCURRENCE_STATUSES
+from taskbot.domain.enums import OccurrenceStatus, TERMINAL_OCCURRENCE_STATUSES
 
 
 @dataclass(frozen=True)
